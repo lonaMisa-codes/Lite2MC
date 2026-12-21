@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lite2mc – Litematic to Bedrock</title>
+<meta name="description" content="Convert Litematica .litematic builds into a Minecraft Bedrock .mcpack. Runs entirely in your browser.">
+<style>
+:root{--bg:#0f1318;--card:#171d25;--line:#26303c;--text:#e8edf3;--mute:#8b98a8;--acc:#4ade80;--acc2:#22c55e;--warn:#fbbf24;--err:#f87171;--code:#0b0f14}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f8;--card:#fff;--line:#dde3ea;--text:#17202a;--mute:#5d6b7a;--acc:#16a34a;--acc2:#15803d;--warn:#b45309;--err:#b91c1c;--code:#eef2f6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:-.3px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 12px;font-weight:600}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;display:block;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.drop b{display:block;font-size:18px;margin-bottom:4px}
+.drop small{color:var(--mute)}
+.drop input{display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--code);border-radius:10px;padding:10px 12px}
+.stat i{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.stat b{font-size:18px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input[type=text],input[type=number],textarea{width:100%;background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit}
+input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:90px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label{margin:0;flex:1;min-width:150px;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);cursor:pointer;display:flex;gap:8px;align-items:center}
+.seg input{accent-color:var(--acc)}
+.xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;color:var(--text);font-size:15px}
+.check input{margin-top:5px;accent-color:var(--acc)}
+.check small{display:block;color:var(--mute)}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--mute);font-size:14px}
+button,.btn{background:var(--acc2);color:#fff;border:0;border-radius:12px;padding:14px 18px;font:600 16px inherit;font-family:inherit;cursor:pointer;width:100%;text-align:center;text-decoration:none;display:block}
+button:hover,.btn:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:default}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--text);padding:6px 10px;font-size:13px;width:auto;border-radius:8px;font-weight:500}
+.bar{height:8px;background:var(--code);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar div{height:100%;width:0;background:var(--acc);transition:width .15s}
+.msg{margin:10px 0 0;color:var(--mute);font-size:14px}
+.err{color:var(--err)}
+.warn{color:var(--warn)}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin:0 0 12px}
+.cmd{display:flex;gap:8px;align-items:center;background:var(--code);border-radius:10px;padding:6px 6px 6px 12px;margin-top:6px}
+.cmd code{flex:1;font:14px ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap}
+.notes ul{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.hide{display:none}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+  <h1>lite<span>2</span>mc</h1>
+  <p class="sub">Turn a Litematica <code>.litematic</code> into a Minecraft Bedrock <code>.mcpack</code>. Works on phones, tablets and PCs. Nothing is uploaded.</p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept=".litematic">
+    <b id="dropTitle">Choose a .litematic file</b>
+    <small id="dropSub">tap here, or drag and drop</small>
+  </label>
+  <p class="msg err hide" id="loadErr"></p>
+
+  <section class="card hide" id="statsCard">
+    <h2>Your build</h2>
+    <div class="stats" id="stats"></div>
+    <p class="msg warn hide" id="hint"></p>
+  </section>
+
+  <section class="card hide" id="optCard">
+    <h2>Options</h2>
+    <label for="name">Pack name (used in commands)</label>
+    <input type="text" id="name" autocapitalize="none" autocomplete="off" spellcheck="false">
+
+    <label>Where should it be pasted?</label>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="rel" checked> Where I stand</label>
+      <label><input type="radio" name="mode" value="abs"> Fixed coordinates</label>
+    </div>
+    <div class="xyz hide" id="xyz">
+      <input type="number" id="ox" placeholder="X" value="0">
+      <input type="number" id="oy" placeholder="Y" value="-60">
+      <input type="number" id="oz" placeholder="Z" value="0">
+    </div>
+
+    <div class="check">
+      <input type="checkbox" id="skipAir">
+      <div>Keep existing blocks where the build has air<small>Off = the paste clears the area first (best on flat ground)</small></div>
+    </div>
+
+    <details>
+      <summary>Advanced</summary>
+      <label for="tile">Piece size (8–64)</label>
+      <input type="number" id="tile" min="8" max="64" value="64">
+      <label for="map">Block overrides (JSON)</label>
+      <textarea id="map" spellcheck="false" placeholder='{"minecraft:spruce_trapdoor": {"name": "minecraft:spruce_trapdoor", "states": {"direction": 0}}}'></textarea>
+    </details>
+  </section>
+
+  <button id="go" class="hide">Convert to .mcpack</button>
+  <div class="bar hide" id="bar"><div id="barIn"></div></div>
+  <p class="msg" id="status"></p>
+
+  <section class="card hide" id="result" style="margin-top:14px">
+    <h2>Done</h2>
+    <a class="btn" id="dl" download>Download .mcpack</a>
+    <p class="msg" id="resInfo"></p>
+    <div class="notes hide" id="notes"></div>
+
+    <h2 style="margin-top:22px">Paste it in Minecraft</h2>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <footer>Runs fully in your browser · Bedrock block states are best-effort, test a small piece first</footer>
+</main>
+
+<script src="core.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let model = null, fileBase = 'build', lastUrl = null;
+
+const show = (id, on = true) => $(id).classList.toggle('hide', !on);
+const fmt = (n) => n.toLocaleString('en-US');
+
+function setStatus(t, cls) { const s = $('status'); s.textContent = t || ''; s.className = 'msg ' + (cls || ''); }
+
+// ------------------------------------------------------------ file loading
+const drop = $('drop');
+['dragenter', 'dragover'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (ev) => { if (ev.dataTransfer.files[0]) handleFile(ev.dataTransfer.files[0]); });
+$('file').addEventListener('change', (ev) => { if (ev.target.files[0]) handleFile(ev.target.files[0]); });
+
+async function handleFile(f) {
+  show('loadErr', false); show('result', false);
+  $('dropTitle').textContent = f.name; $('dropSub').textContent = 'reading…';
+  setStatus('');
+  try {
+    model = await Lite2MC.load(await f.arrayBuffer(), (m) => { $('dropSub').textContent = m; });
+  } catch (e) {
+    model = null;
+    $('dropSub').textContent = 'tap to choose another file';
+    $('loadErr').textContent = 'Could not read that file: ' + e.message;
+    show('loadErr'); show('statsCard', false); show('optCard', false); show('go', false);
+    return;
+  }
+  $('dropSub').textContent = 'loaded · tap to choose another file';
+  fileBase = f.name.replace(/\.litematic$/i, '');
+  $('name').value = Lite2MC.sanitize(fileBase);
+  renderStats(); show('statsCard'); show('optCard'); show('go'); updateHint();
+}
+
+function renderStats() {
+  const { W, H, L, blocks, gpal } = model;
+  const chunks = (Math.ceil(W / 16) + 1) * (Math.ceil(L / 16) + 1);
+  const pieces = Math.ceil(W / 64) * Math.ceil(H / 64) * Math.ceil(L / 64);
+  $('stats').innerHTML = [
+    ['Size (X × Y × Z)', W + ' × ' + H + ' × ' + L],
+    ['Blocks', fmt(blocks)],
+    ['Block types', gpal.length],
+    ['Pieces (max)', pieces],
+    ['Footprint', '~' + chunks + ' chunks'],
+  ].map(([k, v]) => '<div class="stat"><i>' + k + '</i><b>' + v + '</b></div>').join('');
+}
+
+function mode() { return document.querySelector('input[name=mode]:checked').value; }
+function updateHint() {
+  if (!model) return;
+  const H = model.H; const h = $('hint');
+  if (H > 384) { h.textContent = 'This build is ' + H + ' blocks tall, but the Bedrock overworld is only 384 tall (−64 to 319). It will not fit.'; show('hint'); return; }
+  const maxY = 320 - H;
+  const y = mode() === 'abs' ? parseInt($('oy').value, 10) : null;
+  if (y !== null && !isNaN(y) && (y < -64 || y > maxY)) { h.textContent = 'At Y=' + y + ' the top would leave the world. Use Y between −64 and ' + maxY + '.'; show('hint'); return; }
+  h.textContent = 'Height tip: start at Y ≤ ' + maxY + ' so the top stays inside the world (Superflat ground is Y −60).';
+  show('hint');
+}
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { show('xyz', mode() === 'abs'); updateHint(); }));
+$('oy').addEventListener('input', updateHint);
+
+// ----------------------------------------------------------------- convert
+$('go').addEventListener('click', async () => {
+  if (!model) return;
+  let blockMap = {};
+  const txt = $('map').value.trim();
+  if (txt) { try { blockMap = JSON.parse(txt); } catch (e) { setStatus('Block overrides: invalid JSON (' + e.message + ')', 'err'); return; } }
+  const abs = mode() === 'abs';
+  const origin = abs ? [parseInt($('ox').value, 10) || 0, parseInt($('oy').value, 10) || 0, parseInt($('oz').value, 10) || 0] : null;
+  $('go').disabled = true; show('bar'); show('result', false); $('barIn').style.width = '5%';
+  try {
+    const res = await Lite2MC.build(model, {
+      name: $('name').value, tile: $('tile').value, origin, skipAir: $('skipAir').checked, blockMap,
+    }, (m) => {
+      setStatus(m);
+      const mm = /(\d+)\/(\d+)/.exec(m);
+      if (mm) $('barIn').style.width = Math.max(5, Math.round((mm[1] / mm[2]) * 100)) + '%';
+    });
+    showResult(res, abs);
+    setStatus('');
+  } catch (e) {
+    setStatus('Failed: ' + e.message, 'err');
+  }
+  $('go').disabled = false; show('bar', false);
+});
+
+function cmdRow(text) {
+  const d = document.createElement('div'); d.className = 'cmd';
+  const c = document.createElement('code'); c.textContent = text;
+  const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Copy';
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(c); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1200);
+  };
+  d.append(c, b); return d;
+}
+
+function showResult(res, abs) {
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(res.blob);
+  const a = $('dl'); a.href = lastUrl; a.download = res.name + '.mcpack';
+  $('resInfo').textContent = res.pieces + ' pieces · ' + (res.size / 1048576).toFixed(1) + ' MB · ' + res.name + '.mcpack';
+
+  const notes = $('notes'); notes.innerHTML = '';
+  const keys = Object.keys(res.notes);
+  if (keys.length) {
+    const h = document.createElement('div'); h.innerHTML = '<b class="warn">Worth checking in-game</b>'; notes.append(h);
+    for (const k of keys) {
+      const p = document.createElement('div'); p.style.marginTop = '8px'; p.textContent = k;
+      const ul = document.createElement('ul');
+      res.notes[k].slice(0, 12).forEach((s) => { const li = document.createElement('li'); li.textContent = s; ul.append(li); });
+      if (res.notes[k].length > 12) { const li = document.createElement('li'); li.textContent = '… +' + (res.notes[k].length - 12) + ' more'; ul.append(li); }
+      notes.append(p, ul);
+    }
+    show('notes');
+  } else show('notes', false);
+
+  const n = res.name; const steps = $('steps'); steps.innerHTML = '';
+  const add = (html, cmds) => {
+    const li = document.createElement('li'); li.innerHTML = html;
+    (cmds || []).forEach((c) => li.append(cmdRow(c))); steps.append(li);
+  };
+  add('Open the downloaded <b>' + n + '.mcpack</b> with Minecraft. It imports itself.');
+  add('Create or open a world (<b>Superflat</b> is easiest), turn on <b>cheats</b>, and under <b>Behavior Packs</b> activate <b>' + n + '</b>.');
+  add(abs ? 'Go to the build area (any spot works, coordinates are fixed). Keep the area loaded:'
+          : 'Stand on the block that should be the build\'s <b>lowest west/north corner</b> (the build extends east and south). Keep the area loaded:',
+      ['/function ' + n + '/ticking_on']);
+  add('Paste everything and wait a few seconds:', ['/function ' + n + '/load_all']);
+  add('If some pieces are missing, walk toward the middle of the build and run the paste again. It is safe to repeat.');
+  add('When finished, remove the loaded areas:', ['/function ' + n + '/ticking_off']);
+  show('result'); $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
